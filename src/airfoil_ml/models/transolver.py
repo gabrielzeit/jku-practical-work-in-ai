@@ -78,15 +78,20 @@ class TransolverSurrogate(BaseSurrogate):
         n_heads: int = 4,
         n_slices: int = 16,
         n_freqs: int = 4,
+        use_normals: bool = True,
         **_kwargs: object,
     ) -> None:
         super().__init__()
-        self.register_buffer(
-            "freqs",
-            (2.0 ** torch.arange(n_freqs, dtype=torch.float32)) * math.pi,
-        )
-        # coords (2) + normals (2) + Fourier(coords) (4 * n_freqs) + flow (3)
-        in_dim = 2 + 2 + 4 * n_freqs + 3
+        self.use_normals = use_normals
+        self.n_freqs = n_freqs
+        if n_freqs > 0:
+            self.register_buffer(
+                "freqs",
+                (2.0 ** torch.arange(n_freqs, dtype=torch.float32)) * math.pi,
+            )
+        else:
+            self.register_buffer("freqs", torch.empty(0, dtype=torch.float32))
+        in_dim = 2 + (2 if use_normals else 0) + (4 * n_freqs) + 3
         self.embed = nn.Sequential(
             nn.Linear(in_dim, hidden_dim),
             nn.GELU(),
@@ -124,11 +129,14 @@ class TransolverSurrogate(BaseSurrogate):
         self, coords: torch.Tensor, flow: torch.Tensor
     ) -> tuple[torch.Tensor, torch.Tensor]:
         b, n, _ = coords.shape
-        normals = self._surface_normals(coords)
-        ang = coords.unsqueeze(-1) * self.freqs  # (B, N, 2, F)
-        fourier = torch.cat([torch.sin(ang), torch.cos(ang)], dim=-1).reshape(b, n, -1)
-        flow_exp = flow.unsqueeze(1).expand(b, n, -1)
-        feats = torch.cat([coords, normals, fourier, flow_exp], dim=-1)
+        parts = [coords]
+        if self.use_normals:
+            parts.append(self._surface_normals(coords))
+        if self.n_freqs > 0:
+            ang = coords.unsqueeze(-1) * self.freqs  # (B, N, 2, F)
+            parts.append(torch.cat([torch.sin(ang), torch.cos(ang)], dim=-1).reshape(b, n, -1))
+        parts.append(flow.unsqueeze(1).expand(b, n, -1))
+        feats = torch.cat(parts, dim=-1)
 
         x = self.embed(feats)  # (B, N, C)
         for blk in self.blocks:
