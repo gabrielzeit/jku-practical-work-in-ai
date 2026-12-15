@@ -1,0 +1,47 @@
+data:
+  n_airfoils: 24
+  n_points: 120
+  family: mixed
+  alphas: [-2.0, 0.0, 3.0, 6.0]
+  reynolds: [1.0e6]
+  mach: 0.0
+  max_iter: 150
+  timeout_sec: 15.0
+  max_workers: 4
+  seed: 42
+  hdf5_path: artifacts/demo/dataset.h5
+  parquet_path: artifacts/demo/metadata.parquet
+  failure_log_path: artifacts/demo/failures.jsonl
+  convergence_log_path: artifacts/demo/convergence.json
+
+split:
+  train_frac: 0.70
+  val_frac: 0.15
+  test_frac: 0.15
+  seed: 42
+
+training:
+  epochs: 80
+  batch_size: 16
+  lr: 3.0e-3
+  weight_decay: 1.0e-4
+  cp_loss_weight: 1.0
+  coeff_loss_weight: 1.0
+  grad_clip: 1.0
+  seeds: [42, 43]
+  device: auto
+
+models:
+  baseline:
+    type: cnn1d
+    hidden_dim: 64
+    n_layers: 3
+    kernel_size: 5
+  surrogate:
+    type: transolver
+    hidden_dim: 64
+    n_layers: 3
+    n_heads: 4
+    n_slices: 16
+
+output_dir: artifacts/demo

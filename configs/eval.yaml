@@ -1,0 +1,18 @@
+data:
+  hdf5_path: artifacts/full/dataset.h5
+  convergence_log_path: artifacts/full/convergence.json
+
+split:
+  train_frac: 0.70
+  val_frac: 0.15
+  test_frac: 0.15
+  seed: 42
+
+models:
+  baseline_dirs:
+    - artifacts/full/baseline
+  surrogate_dirs:
+    - artifacts/full/surrogate
+
+device: auto
+output_dir: artifacts/full/report

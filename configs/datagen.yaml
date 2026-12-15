@@ -1,0 +1,17 @@
+data:
+  n_airfoils: 80
+  n_points: 160
+  family: mixed
+  alphas: [-2.0, 0.0, 2.0, 4.0, 6.0, 8.0, 10.0]
+  reynolds: [5.0e5, 1.0e6, 3.0e6]
+  mach: 0.0
+  max_iter: 200
+  timeout_sec: 15.0
+  max_workers: 4
+  seed: 42
+  hdf5_path: artifacts/full/dataset.h5
+  parquet_path: artifacts/full/metadata.parquet
+  failure_log_path: artifacts/full/failures.jsonl
+  convergence_log_path: artifacts/full/convergence.json
+
+output_dir: artifacts/full

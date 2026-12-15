@@ -1,0 +1,47 @@
+data:
+  n_airfoils: 8
+  n_points: 120
+  family: mixed
+  alphas: [0.0, 3.0]
+  reynolds: [1.0e6]
+  mach: 0.0
+  max_iter: 150
+  timeout_sec: 15.0
+  max_workers: 4
+  seed: 42
+  hdf5_path: artifacts/smoke/dataset.h5
+  parquet_path: artifacts/smoke/metadata.parquet
+  failure_log_path: artifacts/smoke/failures.jsonl
+  convergence_log_path: artifacts/smoke/convergence.json
+
+split:
+  train_frac: 0.65
+  val_frac: 0.15
+  test_frac: 0.20
+  seed: 42
+
+training:
+  epochs: 2
+  batch_size: 4
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  cp_loss_weight: 1.0
+  coeff_loss_weight: 1.0
+  grad_clip: 1.0
+  seeds: [42, 43]
+  device: auto
+
+models:
+  baseline:
+    type: cnn1d
+    hidden_dim: 32
+    n_layers: 2
+    kernel_size: 5
+  surrogate:
+    type: transolver
+    hidden_dim: 32
+    n_layers: 2
+    n_heads: 4
+    n_slices: 8
+
+output_dir: artifacts/smoke

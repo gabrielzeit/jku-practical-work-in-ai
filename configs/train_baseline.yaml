@@ -1,0 +1,27 @@
+data:
+  hdf5_path: artifacts/full/dataset.h5
+
+split:
+  train_frac: 0.70
+  val_frac: 0.15
+  test_frac: 0.15
+  seed: 42
+
+model:
+  type: cnn1d
+  hidden_dim: 64
+  n_layers: 3
+  kernel_size: 5
+
+training:
+  epochs: 50
+  batch_size: 16
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  cp_loss_weight: 1.0
+  coeff_loss_weight: 1.0
+  grad_clip: 1.0
+  seed: 42
+  device: auto
+
+output_dir: artifacts/full/baseline
