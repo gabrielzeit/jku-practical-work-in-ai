@@ -22,6 +22,7 @@ from airfoil_ml.eval import (
     plot_convergence_map,
     plot_cp_overlay,
     plot_data_scaling_curve,
+    plot_parity_and_metrics,
     plot_physical_field_example,
     plot_training_curves,
 )
@@ -139,6 +140,12 @@ def run_evaluation(
             {"CNN1D": base_hists, "Transolver": surr_hists},
             out / "training_curves.png",
         )
+    plot_parity_and_metrics(
+        coeffs_true=coeffs_true,
+        coeffs_baseline=base_mean_coeffs,
+        coeffs_surrogate=surr_mean_coeffs,
+        out_path=out / "parity_plots.png",
+    )
 
     if scaling_data is not None:
         plot_data_scaling_curve(
@@ -162,25 +169,27 @@ def run_evaluation(
     def fmt(agg: dict, k: str) -> str:
         return f"{agg[k]['mean']:.4f} +/- {agg[k]['std']:.4f}"
 
+    def make_row(label: str, agg: dict, infer_sec: float) -> dict:
+        return {
+            "model": label,
+            "cp_rmse": fmt(agg, "cp_rmse"),
+            "cp_rel_l2": fmt(agg, "cp_rel_l2"),
+            "cp_mre": fmt(agg, "cp_mre"),
+            "cp_r2": fmt(agg, "cp_r2"),
+            "cl_mae": fmt(agg, "cl_mae"),
+            "cl_r2": fmt(agg, "cl_r2"),
+            "cl_acc(|e|<=0.05)": f"{agg['cl_acc_005']['mean']:.1%}",
+            "cd_mae": fmt(agg, "cd_mae"),
+            "cd_mre": fmt(agg, "cd_mre"),
+            "cd_acc(|e|<=0.002)": f"{agg['cd_acc_0002']['mean']:.1%}",
+            "infer_ms": infer_sec * 1e3,
+            "speedup_vs_xfoil": compute_speedup(xfoil_sec, infer_sec),
+            "wilcoxon_p": wilc["pvalue"],
+        }
+
     rows = [
-        {
-            "model": "CNN1D (Baseline)",
-            "cp_rmse": fmt(base_agg, "cp_rmse"),
-            "cl_mae": fmt(base_agg, "cl_mae"),
-            "cd_mae": fmt(base_agg, "cd_mae"),
-            "infer_ms": base_sec * 1e3,
-            "speedup_vs_xfoil": compute_speedup(xfoil_sec, base_sec),
-            "wilcoxon_p": wilc["pvalue"],
-        },
-        {
-            "model": "Transolver (Surrogate)",
-            "cp_rmse": fmt(surr_agg, "cp_rmse"),
-            "cl_mae": fmt(surr_agg, "cl_mae"),
-            "cd_mae": fmt(surr_agg, "cd_mae"),
-            "infer_ms": surr_sec * 1e3,
-            "speedup_vs_xfoil": compute_speedup(xfoil_sec, surr_sec),
-            "wilcoxon_p": wilc["pvalue"],
-        },
+        make_row("CNN1D (Baseline)", base_agg, base_sec),
+        make_row("Transolver (Surrogate)", surr_agg, surr_sec),
     ]
     generate_comparison_table(rows, out)
 

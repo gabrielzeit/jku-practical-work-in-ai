@@ -61,13 +61,13 @@ def test_xfoil_naca0012_polar_and_cp(tmp_path: Path) -> None:
     """Real XFoil produces physically plausible CL, CD, and Cp on NACA 0012."""
     coords = _naca0012_coords()
     sim = XFoilSimulator(timeout_sec=15.0, failure_log_path=tmp_path / "failures.jsonl")
-    alphas = [0.0, 2.5, 5.0]
+    alphas = [-2.0, 0.0, 2.5, 5.0]
     cases = [
         SimulationCase(airfoil_id="naca0012", coords=coords, alpha=a, reynolds=1e6, max_iter=150)
         for a in alphas
     ]
     results = sim.run_batch(cases, max_workers=2)
-    assert len(results) == 3
+    assert len(results) == 4
     for res in results:
         assert res.converged, f"Failed at alpha={res.alpha}: {res.error}"
         assert res.cl is not None
@@ -79,12 +79,13 @@ def test_xfoil_naca0012_polar_and_cp(tmp_path: Path) -> None:
         assert 0.003 < res.cd < 0.02
 
     cls = [r.cl for r in results]
-    assert abs(cls[0]) < 0.02  # symmetric airfoil at alpha=0
-    assert cls[0] < cls[1] < cls[2]
-    assert 0.45 < cls[2] < 0.65
+    assert cls[0] < -0.15  # negative alpha -> negative lift
+    assert abs(cls[1]) < 0.02  # symmetric airfoil at alpha=0
+    assert cls[0] < cls[1] < cls[2] < cls[3]
+    assert 0.45 < cls[3] < 0.65
     # Suction peak at alpha=5 should be negative, stagnation near 1.0
-    assert results[2].cp.min() < -1.0
-    assert results[2].cp.max() > 0.8
+    assert results[3].cp.min() < -1.0
+    assert results[3].cp.max() > 0.8
 
 
 @pytest.mark.integration

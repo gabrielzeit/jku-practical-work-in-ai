@@ -1,9 +1,9 @@
 data:
-  n_airfoils: 24
+  n_airfoils: 36
   n_points: 120
   family: mixed
-  alphas: [-2.0, 0.0, 3.0, 6.0]
-  reynolds: [1.0e6]
+  alphas: [-2.0, 0.0, 2.0, 4.0, 6.0, 8.0, 10.0]
+  reynolds: [5.0e5, 2.0e6]
   mach: 0.0
   max_iter: 150
   timeout_sec: 15.0
@@ -21,8 +21,8 @@ split:
   seed: 42
 
 training:
-  epochs: 80
-  batch_size: 16
+  epochs: 100
+  batch_size: 32
   lr: 3.0e-3
   weight_decay: 1.0e-4
   cp_loss_weight: 1.0

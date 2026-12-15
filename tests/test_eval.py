@@ -17,6 +17,7 @@ from airfoil_ml.eval.report import (
     plot_convergence_map,
     plot_cp_overlay,
     plot_data_scaling_curve,
+    plot_parity_and_metrics,
     plot_physical_field_example,
     plot_training_curves,
 )
@@ -25,17 +26,24 @@ from airfoil_ml.models import build_model
 
 def test_compute_error_metrics_exact() -> None:
     """Metric math matches hand-calculated values on synthetic arrays."""
-    cp_true = np.zeros((2, 4), dtype=np.float32)
-    cp_pred = np.ones((2, 4), dtype=np.float32) * 0.5
+    cp_true = np.ones((2, 4), dtype=np.float32) * 1.0
+    cp_pred = np.ones((2, 4), dtype=np.float32) * 1.5
     coeffs_true = np.array([[1.0, 0.01, -0.05], [0.5, 0.02, -0.03]], dtype=np.float32)
     coeffs_pred = np.array([[1.1, 0.02, -0.05], [0.3, 0.02, -0.01]], dtype=np.float32)
 
     m = compute_error_metrics(cp_true, cp_pred, coeffs_true, coeffs_pred)
     assert np.isclose(m["cp_rmse"], 0.5)
     assert np.isclose(m["cp_mae"], 0.5)
+    assert np.isclose(m["cp_l2"], 1.0)  # sqrt(4 * 0.5^2) = 1.0
+    assert np.isclose(m["cp_rel_l2"], 0.5)
+    assert np.isclose(m["cp_mre"], 0.5)
     assert np.isclose(m["cl_mae"], 0.15)
     assert np.isclose(m["cd_mae"], 0.005)
     assert np.isclose(m["cm_mae"], 0.01)
+    assert "cl_r2" in m and "cd_r2" in m and "cp_r2" in m
+    assert "cl_mre" in m and "cd_mre" in m
+    assert 0.0 <= m["cl_acc_005"] <= 1.0
+    assert 0.0 <= m["cd_acc_0002"] <= 1.0
 
 
 def test_aggregate_seed_metrics_and_wilcoxon() -> None:
@@ -138,3 +146,11 @@ def test_report_artifacts_non_empty(tmp_path: Path) -> None:
         tmp_path / "training_curves.png",
     )
     assert p5.exists() and p5.stat().st_size > 0
+
+    c_true = np.array([[0.1, 0.006, -0.01], [0.5, 0.010, -0.02], [0.8, 0.015, -0.03]])
+    c_base = c_true + np.array([[0.05, 0.002, 0.01], [-0.05, 0.001, 0.0], [0.08, -0.002, 0.01]])
+    c_surr = c_true + np.array(
+        [[0.01, 0.0005, 0.002], [-0.01, 0.0003, 0.0], [0.02, -0.0005, 0.001]]
+    )
+    p6 = plot_parity_and_metrics(c_true, c_base, c_surr, tmp_path / "parity_plots.png")
+    assert p6.exists() and p6.stat().st_size > 0

@@ -12,30 +12,58 @@ from scipy.stats import wilcoxon
 from airfoil_ml.models.base import BaseSurrogate
 
 
+def _r2_score(y_true: np.ndarray, y_pred: np.ndarray) -> float:
+    """Compute coefficient of determination R^2."""
+    ss_res = float(np.sum((y_true - y_pred) ** 2))
+    ss_tot = float(np.sum((y_true - np.mean(y_true)) ** 2))
+    if ss_tot < 1e-12:
+        return 1.0 if ss_res < 1e-12 else 0.0
+    return 1.0 - ss_res / ss_tot
+
+
 def compute_error_metrics(
     cp_true: np.ndarray,
     cp_pred: np.ndarray,
     coeffs_true: np.ndarray,
     coeffs_pred: np.ndarray,
 ) -> dict[str, float]:
-    """Compute surface Cp and integral force coefficient error metrics."""
+    """Compute surface Cp and integral force coefficient error, L2, MRE, R2, and accuracy."""
     cp_diff = cp_pred - cp_true
     cp_rmse = float(np.sqrt(np.mean(cp_diff**2)))
     cp_mae = float(np.mean(np.abs(cp_diff)))
-    denom = float(np.sqrt(np.mean(cp_true**2))) + 1e-8
-    cp_rel_l2 = cp_rmse / denom
+    cp_l2 = float(np.mean(np.linalg.norm(cp_diff, axis=1)))
+    cp_rel_l2 = float(
+        np.mean(np.linalg.norm(cp_diff, axis=1) / (np.linalg.norm(cp_true, axis=1) + 1e-8))
+    )
+    cp_mre = float(np.mean(np.abs(cp_diff) / np.maximum(np.abs(cp_true), 0.1)))
+    cp_r2 = _r2_score(cp_true, cp_pred)
 
     c_diff = coeffs_pred - coeffs_true
+    cl_err = np.abs(c_diff[:, 0])
+    cd_err = np.abs(c_diff[:, 1])
+    cm_err = np.abs(c_diff[:, 2])
+
     return {
         "cp_rmse": cp_rmse,
         "cp_mae": cp_mae,
+        "cp_l2": cp_l2,
         "cp_rel_l2": cp_rel_l2,
-        "cl_mae": float(np.mean(np.abs(c_diff[:, 0]))),
-        "cd_mae": float(np.mean(np.abs(c_diff[:, 1]))),
-        "cm_mae": float(np.mean(np.abs(c_diff[:, 2]))),
+        "cp_mre": cp_mre,
+        "cp_r2": cp_r2,
+        "cl_mae": float(np.mean(cl_err)),
+        "cd_mae": float(np.mean(cd_err)),
+        "cm_mae": float(np.mean(cm_err)),
         "cl_rmse": float(np.sqrt(np.mean(c_diff[:, 0] ** 2))),
         "cd_rmse": float(np.sqrt(np.mean(c_diff[:, 1] ** 2))),
         "cm_rmse": float(np.sqrt(np.mean(c_diff[:, 2] ** 2))),
+        "cl_mre": float(np.mean(cl_err / np.maximum(np.abs(coeffs_true[:, 0]), 0.05))),
+        "cd_mre": float(np.mean(cd_err / np.maximum(np.abs(coeffs_true[:, 1]), 1e-3))),
+        "cm_mre": float(np.mean(cm_err / np.maximum(np.abs(coeffs_true[:, 2]), 0.01))),
+        "cl_r2": _r2_score(coeffs_true[:, 0], coeffs_pred[:, 0]),
+        "cd_r2": _r2_score(coeffs_true[:, 1], coeffs_pred[:, 1]),
+        "cm_r2": _r2_score(coeffs_true[:, 2], coeffs_pred[:, 2]),
+        "cl_acc_005": float(np.mean(cl_err <= 0.05)),
+        "cd_acc_0002": float(np.mean(cd_err <= 0.002)),
     }
 
 

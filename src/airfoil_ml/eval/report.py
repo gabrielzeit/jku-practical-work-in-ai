@@ -307,3 +307,48 @@ def plot_training_curves(
     fig.savefig(out)
     plt.close(fig)
     return out
+
+
+def plot_parity_and_metrics(
+    coeffs_true: np.ndarray,
+    coeffs_baseline: np.ndarray,
+    coeffs_surrogate: np.ndarray,
+    out_path: str | Path,
+) -> Path:
+    """Plot predicted vs. XFoil parity scatter for CL, CD, CM with R^2 annotations."""
+    from airfoil_ml.eval.metrics import _r2_score
+
+    out = Path(out_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    names = ["CL (Lift)", "CD (Drag)", "CM (Moment)"]
+    fig, axes = plt.subplots(1, 3, figsize=(12.5, 4.0), dpi=150)
+
+    for j, (ax, name) in enumerate(zip(axes, names, strict=True)):
+        yt = coeffs_true[:, j]
+        yb = coeffs_baseline[:, j]
+        ys = coeffs_surrogate[:, j]
+
+        lo = float(min(yt.min(), yb.min(), ys.min()))
+        hi = float(max(yt.max(), yb.max(), ys.max()))
+        pad = 0.05 * max(hi - lo, 1e-4)
+        lims = (lo - pad, hi + pad)
+
+        r2_b = _r2_score(yt, yb)
+        r2_s = _r2_score(yt, ys)
+        ax.plot(lims, lims, "k--", lw=1.2, label="Ideal (y = x)")
+        ax.scatter(yt, yb, s=22, alpha=0.65, label=f"CNN1D (R²={r2_b:.3f})")
+        ax.scatter(yt, ys, s=24, alpha=0.80, marker="s", label=f"Transolver (R²={r2_s:.3f})")
+        ax.set_xlim(lims)
+        ax.set_ylim(lims)
+        ax.set_xlabel(f"XFoil {name}")
+        ax.set_ylabel(f"Predicted {name}")
+        ax.set_title(name)
+        ax.grid(alpha=0.3)
+        ax.legend(fontsize=8)
+
+    fig.suptitle("Predicted vs. XFoil Ground Truth (Test Split)", fontweight="bold")
+    fig.tight_layout()
+    fig.savefig(out)
+    plt.close(fig)
+    return out

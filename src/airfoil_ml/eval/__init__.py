@@ -12,6 +12,7 @@ from airfoil_ml.eval.report import (
     plot_convergence_map,
     plot_cp_overlay,
     plot_data_scaling_curve,
+    plot_parity_and_metrics,
     plot_physical_field_example,
     plot_training_curves,
 )
@@ -26,6 +27,7 @@ __all__ = [
     "plot_convergence_map",
     "plot_cp_overlay",
     "plot_data_scaling_curve",
+    "plot_parity_and_metrics",
     "plot_physical_field_example",
     "plot_training_curves",
 ]

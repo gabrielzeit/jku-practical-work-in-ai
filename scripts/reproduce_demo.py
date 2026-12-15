@@ -66,27 +66,22 @@ def main() -> None:
             dirs.append(run_dir)
 
     print("[3/4] Computing data-scaling curve...")
-    half_n = max(2, len(train_idx) // 2)
-    train_half_ds = AirfoilDataset(h5_path, indices=train_idx[:half_n])
     device = detect_device(str(cfg["training"].get("device", "auto")))
     cp_true = test_ds.cp.numpy()
     coeffs_true = test_ds.coeffs.numpy()
 
-    def eval_subset(ds: AirfoilDataset, model_key: str) -> tuple[float, float]:
+    def eval_subset(ds: AirfoilDataset, model_key: str, tag: str) -> tuple[float, float]:
         rmses = []
         for seed in seeds:
             run_cfg = {
                 "model": cfg["models"][model_key],
                 "training": {**cfg["training"], "seed": seed},
             }
-            sub_dir = out_root / "scaling" / f"{model_key}_half_seed_{seed}"
+            sub_dir = out_root / "scaling" / f"{model_key}_{tag}_seed_{seed}"
             Trainer(run_cfg, output_dir=sub_dir).fit(ds, val_ds)
             cp_p, c_p, _ = _load_and_predict(sub_dir, test_ds, device)
             rmses.append(compute_error_metrics(cp_true, cp_p, coeffs_true, c_p)["cp_rmse"])
         return float(np.mean(rmses)), float(np.std(rmses, ddof=1 if len(rmses) > 1 else 0))
-
-    b_half_m, b_half_s = eval_subset(train_half_ds, "baseline")
-    s_half_m, s_half_s = eval_subset(train_half_ds, "surrogate")
 
     def full_stats(dirs: list[Path]) -> tuple[float, float]:
         rmses = []
@@ -95,15 +90,35 @@ def main() -> None:
             rmses.append(compute_error_metrics(cp_true, cp_p, coeffs_true, c_p)["cp_rmse"])
         return float(np.mean(rmses)), float(np.std(rmses, ddof=1 if len(rmses) > 1 else 0))
 
+    fracs = [0.25, 0.5, 0.75] if len(train_idx) >= 16 else [0.5]
+    train_sizes: list[int] = []
+    b_means, b_stds, s_means, s_stds = [], [], [], []
+    for frac in fracs:
+        n_sub = max(2, int(len(train_idx) * frac))
+        sub_ds = AirfoilDataset(h5_path, indices=train_idx[:n_sub])
+        tag = f"f{int(frac * 100)}"
+        bm, bs = eval_subset(sub_ds, "baseline", tag)
+        sm, ss = eval_subset(sub_ds, "surrogate", tag)
+        train_sizes.append(n_sub)
+        b_means.append(bm)
+        b_stds.append(bs)
+        s_means.append(sm)
+        s_stds.append(ss)
+
     b_full_m, b_full_s = full_stats(baseline_dirs)
     s_full_m, s_full_s = full_stats(surrogate_dirs)
+    train_sizes.append(len(train_idx))
+    b_means.append(b_full_m)
+    b_stds.append(b_full_s)
+    s_means.append(s_full_m)
+    s_stds.append(s_full_s)
 
     scaling_data = {
-        "train_sizes": [half_n, len(train_idx)],
-        "baseline_means": [b_half_m, b_full_m],
-        "baseline_stds": [b_half_s, b_full_s],
-        "surrogate_means": [s_half_m, s_full_m],
-        "surrogate_stds": [s_half_s, s_full_s],
+        "train_sizes": train_sizes,
+        "baseline_means": b_means,
+        "baseline_stds": b_stds,
+        "surrogate_means": s_means,
+        "surrogate_stds": s_stds,
     }
 
     print("[4/4] Generating evaluation metrics & report figures...")

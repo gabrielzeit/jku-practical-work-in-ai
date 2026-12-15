@@ -26,7 +26,7 @@ def _parse_polar_file(polar_path: Path) -> tuple[float, float, float] | None:
         return None
     for line in polar_path.read_text(encoding="utf-8", errors="replace").splitlines():
         stripped = line.strip()
-        if not stripped or stripped.startswith("-") or stripped[0].isalpha():
+        if not stripped or stripped.startswith("---") or stripped[0].isalpha():
             continue
         parts = stripped.split()
         if len(parts) >= 5:
